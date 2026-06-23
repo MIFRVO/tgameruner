@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔥 Кибер-Забег со Звуком</title>
+    <style>
+        /* ===== ВСЕ СТИЛИ ТЕ ЖЕ (я их немного сжал, но они все тут) ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body { min-height: 100vh; display: flex; justify-content: center; align-items: center; background: #0b0b1a; font-family: 'Segoe UI', system-ui, sans-serif; }
+        .game-wrapper { background: rgba(20, 20, 50, 0.7); backdrop-filter: blur(12px); padding: 30px 40px 45px; border-radius: 60px 60px 40px 40px; border: 2px solid #a855f7; box-shadow: 0 0 60px rgba(168, 85, 247, 0.3); width: 700px; max-width: 95%; text-align: center; }
+        h1 { font-size: 2.4rem; font-weight: 800; background: linear-gradient(135deg, #c084fc, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px; letter-spacing: 2px; }
+        .subtitle { color: #94a3b8; font-size: 0.9rem; margin-bottom: 25px; border-bottom: 1px dashed #334155; padding-bottom: 12px; }
+        .scoreboard { display: flex; justify-content: space-between; background: #111128; padding: 15px 25px; border-radius: 60px; border: 1px solid #2e1065; margin-bottom: 25px; color: white; font-weight: bold; }
+        .player-score span { color: #34d399; font-size: 1.8rem; }
+        .pc-score span { color: #f472b6; font-size: 1.8rem; }
+        .track { background: #0f0f23; border-radius: 30px; padding: 10px 0; border: 2px solid #4c1d95; margin-bottom: 25px; position: relative; overflow: hidden; min-height: 180px; }
+        .finish-line { position: absolute; right: 15px; top: 10px; bottom: 10px; width: 6px; background: repeating-linear-gradient(45deg, #ec4899, #ec4899 8px, #0b0b1a 8px, #0b0b1a 16px); border-radius: 10px; opacity: 0.8; z-index: 5; }
+        .runner { display: flex; align-items: center; gap: 12px; padding: 8px 20px; margin: 6px 0; transition: all 0.05s linear; position: relative; z-index: 2; }
+        .runner-emoji { font-size: 2.8rem; width: 60px; text-align: right; filter: drop-shadow(0 0 10px currentColor); }
+        .progress-bg { flex: 1; height: 20px; background: #1e1b4b; border-radius: 40px; overflow: hidden; box-shadow: inset 0 0 10px #00000066; }
+        .progress-fill { height: 100%; width: 0%; border-radius: 40px; transition: width 0.08s cubic-bezier(0.34, 1.56, 0.64, 1); display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; font-size: 0.7rem; font-weight: bold; color: white; }
+        .player-fill { background: linear-gradient(90deg, #059669, #34d399); box-shadow: 0 0 20px #34d39966; }
+        .pc-fill { background: linear-gradient(90deg, #be185d, #f472b6); box-shadow: 0 0 20px #f472b666; }
+        .actions { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin: 15px 0 5px; }
+        .btn { padding: 14px 40px; border: none; border-radius: 60px; font-size: 1.3rem; font-weight: 700; cursor: pointer; transition: 0.2s; background: #2d1b69; color: white; box-shadow: 0 6px 0 #140b2e; letter-spacing: 1px; min-width: 160px; }
+        .btn-run { background: #7c3aed; box-shadow: 0 6px 0 #4c1d95; }
+        .btn-run:active { transform: translateY(5px); box-shadow: 0 1px 0 #4c1d95; }
+        .btn-run:disabled { opacity: 0.3; transform: translateY(4px); box-shadow: 0 2px 0 #4c1d95; pointer-events: none; }
+        .btn-reset { background: #1e293b; box-shadow: 0 6px 0 #0f172a; }
+        .btn-reset:active { transform: translateY(5px); box-shadow: 0 1px 0 #0f172a; }
+        .winner-message { margin-top: 20px; font-size: 1.8rem; font-weight: 800; min-height: 3.5rem; color: #fde047; text-shadow: 0 0 30px #fde04788; }
+        #confetti-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; }.sound-toggle { background: none; border: none; color: #94a3b8; font-size: 1.2rem; cursor: pointer; padding: 5px 15px; border-radius: 30px; transition: 0.2s; margin-top: 10px; }
+        .sound-toggle:hover { background: #1e293b; color: white; }
+    </style>
+</head>
+<body>
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <div class="game-wrapper">
+        <h1>🏁 КИБЕР-ЗАБЕГ</h1>
+        <div class="subtitle">Кликай быстрее, чтобы обогнать ИИ!</div>
+
+        <div class="scoreboard">
+            <div class="player-score">🧑 Вы: <span id="playerWins">0</span></div>
+            <div class="pc-score">🤖 ПК: <span id="pcWins">0</span></div>
+        </div>
+
+        <div class="track">
+            <div class="finish-line"></div>
+            <div class="runner" id="playerRunner">
+                <div class="runner-emoji" style="color: #34d399;">🧑‍💻</div>
+                <div class="progress-bg">
+                    <div class="progress-fill player-fill" id="playerProgress" style="width: 0%;">0%</div>
+                </div>
+            </div>
+            <div class="runner" id="pcRunner">
+                <div class="runner-emoji" style="color: #f472b6;">🤖</div>
+                <div class="progress-bg">
+                    <div class="progress-fill pc-fill" id="pcProgress" style="width: 0%;">0%</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button class="btn btn-run" id="runBtn">🏃 БЕГИ!</button>
+            <button class="btn btn-reset" id="resetBtn">🔄 Новая игра</button>
+        </div>
+
+        <div class="winner-message" id="winnerMsg">⚡ Нажми "Беги!"</div>
+        <button class="sound-toggle" id="soundToggle">🔊 Звук вкл</button>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. ЗВУКИ (реальные, без писков!)
+        // ============================================================
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // --- ЗВУК 1: КЛИК (глубокий "бум" как в аркадах) ---
+        function playClickSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.15);
+                // Добавляем шум для "удара"
+                const bufferSize = audioCtx.sampleRate * 0.05;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / bufferSize * 5);
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                const noiseGain = audioCtx.createGain();
+                noiseGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+                noise.connect(noiseGain);
+                noiseGain.connect(audioCtx.destination);noise.start(audioCtx.currentTime);
+                noise.stop(audioCtx.currentTime + 0.05);
+            } catch (e) { /* тихо игнорим ошибки аудио */ }
+        }
+
+        // --- ЗВУК 2: СТАРТ (эпичный гонг) ---
+        function playStartSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.3);
+                // Второй тон для объема
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(200, audioCtx.currentTime);
+                osc2.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.25);
+                gain2.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+                osc2.start(audioCtx.currentTime + 0.05);
+                osc2.stop(audioCtx.currentTime + 0.35);
+            } catch (e) {}
+        }
+
+        // --- ЗВУК 3: ПОБЕДА (восходящая мелодия как в Mario) ---
+        function playVictorySound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const notes = [523, 587, 659, 784, 880, 988, 1175];
+                const durations = [0.12, 0.12, 0.12, 0.12, 0.15, 0.15, 0.3];
+                let time = audioCtx.currentTime + 0.05;
+                notes.forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, time);
+                    gain.gain.setValueAtTime(0.12, time);
+                    gain.gain.exponentialRampToValueAtTime(0.001, time + durations[i]);
+                    osc.start(time);
+                    osc.stop(time + durations[i]);
+                    time += durations[i] + 0.02;
+                });
+                // Добавляем бас-бочку
+                const bufferSize = audioCtx.sampleRate * 0.2;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / bufferSize * 3) * 0.3;
+                }
+                const kick = audioCtx.createBufferSource();
+                kick.buffer = buffer;
+                const kickGain = audioCtx.createGain();
+                kickGain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+                kickGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+                kick.connect(kickGain);
+                kickGain.connect(audioCtx.destination);
+                kick.start(audioCtx.currentTime + 0.05);
+                kick.stop(audioCtx.currentTime + 0.25);
+            } catch (e) {}
+        }
+
+        // --- ЗВУК 4: ПОРАЖЕНИЕ (грустный "вжух") ---
+        function playLoseSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.3);
+            } catch (e) {}
+        }
+
+        // ============================================================
+        // 2. КОНФЕТТИ (без изменений)
+        // ============================================================
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let confettiPieces = [];
+        let confettiAnim = null;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Confetti {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height - canvas.height;
+                this.w = Math.random() * 12 + 4;
+                this.h = Math.random() * 6 + 3;
+                this.color = `hsl(${Math.random() * 360}, 90%, 60%)`;
+                this.speed = Math.random() * 4 + 2;
+                this.angle = Math.random() * 360;
+                this.spin = (Math.random() - 0.5) * 10;
+            }
+            update() {
+                this.y += this.speed;
+                this.x += Math.sin(this.angle) * 0.5;
+                this.angle += this.spin;
+                if (this.y > canvas.height + 50) {
+                    this.y = -50;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle * Math.PI / 180);
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 12;
+                ctx.fillRect(-this.w/2, -this.h/2, this.w, this.h);
+                ctx.restore();
+            }
+        }
+
+        function startConfetti(count = 150) {
+            stopConfetti();
+            confettiPieces = [];
+            for (let i = 0; i < count; i++) {
+                confettiPieces.push(new Confetti());
+            }
+            function loop() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let alive = false;
+                for (let p of confettiPieces) {
+                    p.update();
+                    p.draw();
+                    if (p.y < canvas.height + 50) alive = true;
+                }
+                if (alive) {
+                    confettiAnim = requestAnimationFrame(loop);
+                } else {
+                    stopConfetti();
+                }
+            }
+            loop();
+        }
+
+        function stopConfetti() {
+            if (confettiAnim) {
+                cancelAnimationFrame(confettiAnim);
+                confettiAnim = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // ============================================================
+        // 3. ИГРОВАЯ ЛОГИКА
+        // ============================================================
+        const playerProg = document.getElementById('playerProgress');
+        const pcProg = document.getElementById('pcProgress');
+        const runBtn = document.getElementById('runBtn');
+        const resetBtn = document.getElementById('resetBtn');const winnerMsg = document.getElementById('winnerMsg');
+        const playerWinsSpan = document.getElementById('playerWins');
+        const pcWinsSpan = document.getElementById('pcWins');
+        const soundToggle = document.getElementById('soundToggle');
+
+        let playerPos = 0;
+        let pcPos = 0;
+        let playerWins = 0;
+        let pcWins = 0;
+        let gameActive = false;
+        let pcTimer = null;
+
+        function updateUI() {
+            const pVal = Math.min(100, Math.round(playerPos));
+            const cVal = Math.min(100, Math.round(pcPos));
+            playerProg.style.width = pVal + '%';
+            playerProg.textContent = pVal + '%';
+            pcProg.style.width = cVal + '%';
+            pcProg.textContent = cVal + '%';
+            playerWinsSpan.textContent = playerWins;
+            pcWinsSpan.textContent = pcWins;
+        }
+
+        function checkWinner() {
+            if (playerPos >= 100 && pcPos >= 100) {
+                gameActive = false;
+                winnerMsg.innerHTML = '🤝 Ничья! Перезапустите.';
+                stopPcTimer();
+                startConfetti(100);
+                playLoseSound();
+                return true;
+            }
+            if (playerPos >= 100) {
+                gameActive = false;
+                playerWins++;
+                winnerMsg.innerHTML = '🎉 ВЫ ПОБЕДИЛИ! Супер клик!';
+                stopPcTimer();
+                startConfetti(200);
+                playVictorySound();
+                updateUI();
+                return true;
+            }
+            if (pcPos >= 100) {
+                gameActive = false;
+                pcWins++;
+                winnerMsg.innerHTML = '😈 ПК победил... Попробуй ещё!';
+                stopPcTimer();
+                startConfetti(80);
+                playLoseSound();
+                updateUI();
+                return true;
+            }
+            return false;
+        }
+
+        function stopPcTimer() {
+            if (pcTimer) {
+                clearInterval(pcTimer);
+                pcTimer = null;
+            }
+        }
+
+        function startPcTimer() {
+            stopPcTimer();
+            pcTimer = setInterval(() => {
+                if (!gameActive) return;
+                const step = 0.5 + Math.random() * 3.0;
+                pcPos = Math.min(100, pcPos + step);
+                updateUI();
+                checkWinner();
+            }, 80 + Math.random() * 100);
+        }
+
+        function playerRun() {
+            if (!gameActive) return;
+            const step = 2.2 + Math.random() * 1.8;
+            playerPos = Math.min(100, playerPos + step);
+            updateUI();
+            playClickSound(); // 👈 ЗВУК КЛИКА
+            runBtn.style.transform = 'scale(0.94)';
+            setTimeout(() => runBtn.style.transform = '', 100);
+            checkWinner();
+        }
+
+        function resetGame() {
+            stopPcTimer();
+            stopConfetti();
+            playerPos = 0;
+            pcPos = 0;
+            gameActive = true;
+            winnerMsg.innerHTML = '⚡ Беги! Кликай быстрее!';
+            runBtn.disabled = false;
+            updateUI();
+            playStartSound(); // 👈 ЗВУК СТАРТА
+            startPcTimer();
+        }
+
+        function fullReset() {
+            stopPcTimer();
+            stopConfetti();
+            playerPos = 0;
+            pcPos = 0;
+            playerWins = 0;
+            pcWins = 0;
+            gameActive = true;
+            winnerMsg.innerHTML = '🔄 Новый матч! Погнали!';
+            runBtn.disabled = false;
+            updateUI();
+            playStartSound(); // 👈 ЗВУК СТАРТА
+            startPcTimer();
+        }
+
+        // ============================================================
+        // 4. УПРАВЛЕНИЕ ЗВУКОМ (кнопка вкл/выкл)
+        // ============================================================
+        soundToggle.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;soundToggle.textContent = soundEnabled ? '🔊 Звук вкл' : '🔇 Звук выкл';
+            if (soundEnabled) {
+                initAudio();
+                playClickSound(); // тестовый звук
+            }
+        });
+
+        // ============================================================
+        // 5. СОБЫТИЯ
+        // ============================================================
+        runBtn.addEventListener('click', playerRun);
+        resetBtn.addEventListener('click', fullReset);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (gameActive) playerRun();
+            }
+        });
+
+        // ============================================================
+        // 6. СТАРТ
+        // ============================================================
+        fullReset();
+    </script>
+</body>
+</html>
